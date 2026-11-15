@@ -8,7 +8,7 @@ Sahte Haber Avcısı, dezenformasyonu uzun yazılar okutarak değil, oynatarak v
  
 ## Anahtar Özellikler
  
-- **Karar Oyunu:** 12 hayali sosyal medya paylaşımı yer alır. Her cevaptan sonra kart yeşil ya da kırmızıya döner ve cevabın gerekçesi anında gösterilir.
+- **Karar Oyunu:** hayali sosyal medya paylaşımları yer alır. Her cevaptan sonra kart yeşil ya da kırmızıya döner ve cevabın gerekçesi anında gösterilir.
 - **Puan ve Unvan:** Oyun sonunda puana göre Çaylak, Dedektif veya Gerçek Avcı unvanı verilir.
 - **Kişisel Analiz:** Kullanıcının en çok kaçırdığı uyarı işareti (kaynak yok, abartılı dil, acele ettirme, eski görsel, kişisel bilgi isteme) açıklanır.
 - **"Bu Haber Şüpheli mi?" Aracı:** Kullanıcı, karşılaştığı bir haberde 7 kritik işaretten hangilerinin olduğunu işaretler. Sistem Düşük, Orta veya Yüksek risk seviyesini ve ne yapması gerektiğini söyler.
