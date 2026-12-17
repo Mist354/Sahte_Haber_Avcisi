@@ -1,11 +1,11 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8"> 
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Mobil ve masaüstü ekranlara uyum sağlar -->
-  <title>Sahte Haber Avcısı</title> 
+  <title>Sahte Haber Avcısı</title>
   <link rel="stylesheet" href="css/style.css"> <!-- CSS tasarım dosyamızı sayfaya bağlar -->
-  <link rel="icon" href="assets/images/logo.png"> 
+  <link rel="icon" href="assets/images/logo.png">
 </head>
 <body>
 
@@ -15,7 +15,7 @@
       <img src="assets/images/logo.png" alt="Sahte Haber Avcısı Kalkan Logosu" width="36" height="36">
       <h1 class="site-baslik">SAHTE HABER AVCISI</h1>
     </div>
-    
+
     <!-- Semantik Navigasyon Menüsü -->
     <nav id="ana-navigasyon" aria-label="Ana Menü">
       <button type="button" id="nav-ana-buton">Ana Panel</button>
@@ -32,17 +32,22 @@
   <!-- ANA İÇERİK ALANI: Tüm ekranlar burada açılıp kapanır -->
   <main id="ana-icerik">
 
-    <!-- ZORUNLU GİRİŞ / KAYIT EKRANI  -->
+    <p id="genel-mesaj" class="basari-yazisi"></p> <!-- Başarı mesajları burada görünür -->
+
+    <!-- ZORUNLU GİRİŞ / KAYIT EKRANI -->
     <section id="giris-bolumu" class="kutu-cerceve" hidden>
       <h2>Giriş Yap / Kayıt Ol</h2>
       <p>Oyuna ve haber kontrol aracına girmek için bilgilerinizi giriniz.</p>
-      
+
       <form id="giris-formu" novalidate> <!-- Kullanıcı giriş formu -->
         <label for="kullanici-adi">Kullanıcı Adı:</label>
         <input type="text" id="kullanici-adi" placeholder="Örn: Enes" required> <!-- İsim giriş kutusu -->
 
         <label for="kullanici-email">E-posta Adresi:</label>
         <input type="email" id="kullanici-email" placeholder="ornek@mail.com" required> <!-- E-posta giriş kutusu -->
+
+        <label for="kullanici-sifre">Şifre:</label>
+        <input type="password" id="kullanici-sifre" placeholder="En az 8 karakter" required> <!-- Şifre giriş kutusu -->
 
         <label for="kullanici-yas">Yaşınız (15-99):</label>
         <input type="number" id="kullanici-yas" min="15" max="99" placeholder="Örn: 20" required> <!-- Yaş giriş kutusu -->
@@ -54,9 +59,9 @@
       <p id="hata-mesaji" class="hata-yazisi"></p> <!-- Hatalı girişlerde uyarı mesajı burada görünür -->
     </section>
 
-    <!--ANA KONTROL PANELİ  -->
+    <!-- ANA KONTROL PANELİ -->
     <section id="ana-panel" class="kutu-cerceve">
-      
+
       <!-- 1. Kart: Karar Oyunu -->
       <article class="modul-karti">
         <h3>KARAR OYUNU</h3>
@@ -80,7 +85,7 @@
 
     </section>
 
-    <!--  KARAR OYUNU EKRANI  -->
+    <!-- KARAR OYUNU EKRANI -->
     <section id="oyun-bolumu" class="kutu-cerceve" hidden>
       <h2>Karar Oyunu</h2>
       <p id="oyun-bilgi">Soru: 1 / 18 | Puan: 0</p> <!-- Soru sayacı ve anlık puan -->
@@ -111,7 +116,7 @@
     <!-- OYUN SONU VE KİŞİSEL ANALİZ EKRANI (Başlangıçta gizli) -->
     <section id="sonuc-bolumu" class="kutu-cerceve" hidden>
       <h2>Oyun Sonu ve Kişisel Analiz</h2>
-      
+
       <!-- Sonuçları Gösteren Tablo -->
       <table id="sonuc-tablosu">
         <thead>
@@ -127,15 +132,25 @@
             <td id="sonuc-unvan">Çaylak</td> <!-- Unvan hücresi -->
             <td id="sonuc-tuzak">Yok</td> <!-- Kişisel analiz hücresi -->
           </tr>
-        </tbody> 
+        </tbody>
       </table>
+
+      <!-- LocalStorage'dan yüklenen geçmiş oyun skorları -->
+      <div class="gecmis-bolumu">
+        <div class="bolum-ust-satir">
+          <h3>Geçmiş Oyun Skorlarım</h3>
+          <button type="button" id="gecmis-temizle-butonu" class="kucuk-buton sil-buton">Tümünü Temizle</button>
+        </div>
+        <ul id="oyun-gecmisi-listesi" class="kayit-listesi"></ul>
+        <p id="oyun-gecmisi-bos" class="bos-durum-yazisi">Henüz kayıtlı oyun skorunuz bulunmuyor.</p>
+      </div>
 
       <br>
       <button type="button" id="tekrar-oyna-butonu">Tekrar Oyna</button>
       <button type="button" class="ana-menuye-don">Ana Menüye Dön</button>
     </section>
 
-    <!--  BU HABER ŞÜPHELİ Mİ? RİSK KONTROL ARACI -->
+    <!-- BU HABER ŞÜPHELİ Mİ? RİSK KONTROL ARACI -->
     <section id="kontrol-bolumu" class="kutu-cerceve" hidden>
       <h2>Bu Haber Şüpheli mi? (7 Kritik İşaret)</h2>
       <p>İncelediğiniz haberde aşağıdaki işaretlerden hangileri varsa kutucuğu işaretleyin:</p>
@@ -166,7 +181,7 @@
       <button type="button" class="ana-menuye-don">Ana Menüye Dön</button>
     </section>
 
-    <!--  DEZENFORMASYON REHBERİ-->
+    <!-- DEZENFORMASYON REHBERİ -->
     <section id="rehber-bolumu" class="kutu-cerceve" hidden>
       <h2>Dezenformasyon Rehberi</h2>
       <p>Başlıkların üzerine tıklayarak detayları okuyabilirsiniz.</p>
@@ -200,25 +215,7 @@
 
       <h3>Mit mi, Gerçek mi? (Kartı Çevir)</h3>
       <!-- Madde İşaretli Liste -->
-      <ul class="mit-listesi">
-        <li class="modul-karti">
-          <p>"Aile grubunda çok paylaşılan her mesaj doğrudur."</p>
-          <p id="mit-1" hidden><strong>MİT:</strong> Tanıdık kişiler de yanlış bilgiyi iyi niyetle iletebilir.</p>
-          <button type="button" class="mit-buton" data-hedef="mit-1">Kartı Çevir</button>
-        </li>
-
-        <li class="modul-karti">
-          <p>"Resmi kurum logosu taşıyan her görsel güvenilirdir."</p>
-          <p id="mit-2" hidden><strong>MİT:</strong> Dolandırıcılar sahte burs ilanlarına kurum logosu kopyalar.</p>
-          <button type="button" class="mit-buton" data-hedef="mit-2">Kartı Çevir</button>
-        </li>
-
-        <li class="modul-karti">
-          <p>"Linke tıklamadan önce site uzantısını (.xyz vb.) kontrol etmek koruma sağlar."</p>
-          <p id="mit-3" hidden><strong>GERÇEK:</strong> Oltalama siteleri sahte uzantılar kullanır.</p>
-          <button type="button" class="mit-buton" data-hedef="mit-3">Kartı Çevir</button>
-        </li>
-      </ul>
+      <ul id="mit-listesi" class="mit-listesi"></ul>
 
       <button type="button" class="ana-menuye-don">Ana Menüye Dön</button>
     </section>
@@ -229,6 +226,9 @@
   <footer id="site-footer">
     <p>OYG103 JavaScript Uygulamaları Projesi - Enes Kurt (260184005)</p>
   </footer>
+
+  <!-- SWEET ALERT BAĞLANTISI -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
   <!-- JAVASCRIPT DOSYASI BAĞLANTISI -->
   <script src="js/main.js"></script>
