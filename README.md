@@ -23,3 +23,4 @@ Sahte Haber Avcısı, dezenformasyonu uzun yazılar okutarak değil, oynatarak v
 - **Ders:** OYG103 JavaScript Uygulamaları
 - **Akademik Yıl:** 2026-2027 Güz Dönemi
 - **GitHub Profili:** https://github.com/Mist354
+- **Site Linki:** https://sahtehaber.netlify.app/
