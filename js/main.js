@@ -1,6 +1,6 @@
 "use strict"; // Hatalı değişken kullanımını engelleyen katı mod
 
-// HTML BÖLÜMLERİNİ SEÇME 
+// HTML BÖLÜMLERİNİ SEÇME
 const girisBolumu = document.getElementById("giris-bolumu"); // Giriş ekranı
 const anaPanel = document.getElementById("ana-panel"); // Ana menü ekranı
 const oyunBolumu = document.getElementById("oyun-bolumu"); // Karar oyunu ekranı
@@ -8,68 +8,133 @@ const sonucBolumu = document.getElementById("sonuc-bolumu"); // Oyun sonu tablo 
 const kontrolBolumu = document.getElementById("kontrol-bolumu"); // Risk aracı ekranı
 const rehberBolumu = document.getElementById("rehber-bolumu"); // Rehber ekranı
 
-// UYGULAMA DURUM DEĞİŞKENLERİ 
-let aktifKullanici = null; // Giriş yapan kullanıcının bilgilerini tutar
+// LOCALSTORAGE ANAHTARLARI VE HATA/NULL KORUMALI YARDIMCI FONKSİYONLAR
+const DEPO = {
+  kullanici: "sahteHaber_aktifKullanici",
+  gecmis: "sahteHaber_oyunGecmisi"
+};
+
+const veriOku = (anahtar, varsayilan) => {
+  try {
+    const ham = localStorage.getItem(anahtar);
+    if (ham === null) {
+      return varsayilan; // Anahtar yoksa güvenli varsayılan değer döner
+    }
+    const veri = JSON.parse(ham);
+    return veri === null ? varsayilan : veri;
+  } catch (hata) {
+    return varsayilan; // Bozuk JSON varsa uygulama patlamaz
+  }
+};
+
+const veriKaydet = (anahtar, deger) => {
+  try {
+    localStorage.setItem(anahtar, JSON.stringify(deger));
+  } catch (hata) {
+    console.warn("Veri kaydedilemedi:", hata);
+  }
+};
+
+// UYGULAMA DURUM DEĞİŞKENLERİ (Sayfa açılışında localStorage'dan yüklenir)
+let aktifKullanici = veriOku(DEPO.kullanici, null); // Giriş yapan kullanıcı bilgileri
+let oyunGecmisi = veriOku(DEPO.gecmis, []); // Tamamlanan oyun skorları dizisi
 let soruSirasi = 0; // Oyunda kaçıncı soruda olduğumuzu tutar
 let puan = 0; // Kullanıcının topladığı puanı tutar
 let dusulenTuzaklar = []; // Yanlış bilinen soruların tuzak işaretlerini kaydeder
 
-//  KARAR OYUNU SORULARI 
+// FORM DOĞRULAMA DESENLERİ (RegExp)
+const kullaniciDeseni = /^[A-Za-zÇĞİÖŞÜçğıöşü0-9_]{3,15}$/; // 3-15 karakter, harf/rakam/alt çizgi
+const epostaDeseni = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/; // abc@gmail.com biçimi
+
+// Şifre kuralları: en az 8 karakter, büyük harf, küçük harf ve rakam
+const sifreKontrol = (sifre) => {
+  const uzunlukKontrol = sifre.length >= 8;
+  const buyukHarfKontrol = /[A-Z]/.test(sifre);
+  const kucukHarfKontrol = /[a-z]/.test(sifre);
+  const rakamKontrol = /\d/.test(sifre);
+  return uzunlukKontrol && buyukHarfKontrol && kucukHarfKontrol && rakamKontrol;
+};
+
+// Ekranın üstünde 3 saniye görünen başarı mesajını gösterir
+const mesajGoster = (metin) => {
+  const kutu = document.getElementById("genel-mesaj");
+  kutu.textContent = metin;
+  setTimeout(() => { kutu.textContent = ""; }, 3000);
+};
+
+// Üst çubuktaki oturum bilgisini DOM ile senkronize eder
+const kullaniciArayuzunuGuncelle = () => {
+  const durumYazisi = document.getElementById("kullanici-durumu");
+  const girisAcButonu = document.getElementById("giris-ac-butonu");
+  const cikisButonu = document.getElementById("cikis-butonu");
+
+  if (aktifKullanici && aktifKullanici.ad) {
+    durumYazisi.textContent = "Hoş Geldin, " + aktifKullanici.ad;
+    girisAcButonu.hidden = true;
+    cikisButonu.hidden = false;
+  } else {
+    durumYazisi.textContent = "Misafir Kullanıcı";
+    girisAcButonu.hidden = false;
+    cikisButonu.hidden = true;
+  }
+};
+
+// KARAR OYUNU SORULARI (18 gerçekçi sosyal medya, SMS ve resmi duyuru örneği)
 const POSTS = [
-  { user: "saglikli.yasam.rehberi", category: "saglik", sign: "abartili", isFake: true,
-    text: "ŞOK! Doktorlar bu yöntemi senden saklıyor: 3 günde tüm hastalıklardan kurtul! Paylaşmadan geçme!",
-    explanation: "Abartılı dil, hiçbir kaynak yok ve 'paylaşmadan geçme' diyerek acele ettiriyor. Hiçbir yöntem her hastalığı 3 günde iyileştirmez." },
-  { user: "sehir_belediyesi_resmi", category: "duyuru", sign: null, isFake: false,
-    text: "Cumartesi günü parklarda ücretsiz fidan dağıtımı yapılacak. Saat ve adres bilgisi belediyemizin web sitesinde yayımlandı.",
-    explanation: "Duyuru resmi bir hesaptan geliyor, sakin bir dille yazılmış ve kontrol edilebilir bir kaynağa yönlendiriyor." },
-  { user: "kargo.takip.bilgi", category: "dolandiricilik", sign: "acele", isFake: true,
-    text: "Kargonuz teslim edilemedi! 24 saat içinde linke tıklayıp 15 TL ödeme yapmazsanız paketiniz iade edilecek.",
-    explanation: "Süre baskısı ve bir linke ödeme yaptırma isteği dolandırıcılık mesajlarının klasik işaretidir. Kargo bilgisini firmanın kendi uygulamasından kontrol et." },
-  { user: "universite_ogrenci_isleri", category: "duyuru", sign: null, isFake: false,
-    text: "Güz dönemi kayıt takvimi yayımlandı. Tarihlere öğrenci işleri sayfasındaki duyurular bölümünden ulaşabilirsiniz.",
-    explanation: "Kaynak belli, dil sade ve bilgi başka bir yerden doğrulanabilir. Güvenilir bir duyurunun tipik özelliği bu." },
-  { user: "son.dakika.haber.hatti", category: "gundem", sign: "kaynak", isFake: true,
-    text: "SON DAKİKA: Yarın tüm internet 1 hafta kapatılacak! Herkese ilet, hazırlıklı ol!",
-    explanation: "Kaynak yok, panik yaratıyor ve 'herkese ilet' diyerek yayılmasını istiyor. Bu kadar büyük bir haber birçok resmi kaynakta olurdu." },
-  { user: "okul_kutuphanesi", category: "duyuru", sign: null, isFake: false,
-    text: "Sınav haftası boyunca kütüphanemiz 22.00'ye kadar açık kalacak. Duyuru okul panosunda da asılıdır.",
-    explanation: "Basit, abartısız ve birden fazla yerden teyit edilebilen bir duyuru. Sahte haberler genelde bu kadar sıradan olmaz." },
-  { user: "gundem_gorsel_arsivi", category: "gundem", sign: "gorsel", isFake: true,
-    text: "Bu fotoğraf dün yaşanan sel felaketini gösteriyor!!! Herkes görsün!!!",
-    explanation: "Yer ve saat bilgisi yok. Eski fotoğraflar sık sık yeni bir olay gibi paylaşılır. Görseli görsel aramayla kontrol edebilirsin." },
-  { user: "indirim_firsati_2026", category: "dolandiricilik", sign: "bilgi", isFake: true,
-    text: "Ünlü markanın tüm ürünlerinde yüzde 90 indirim! İlk 100 kişi için formu doldur, kart bilgilerini gir.",
-    explanation: "Gerçek olamayacak kadar iyi teklif, sınırlı kontenjan ve kart bilgisi isteği. Bu üçü birlikte görünürse neredeyse kesin dolandırıcılıktır." },
-  { user: "spor_kulubu_resmi", category: "duyuru", sign: null, isFake: false,
-    text: "Hafta sonu antrenmanımız yağış nedeniyle Pazar gününe ertelendi. Güncel saat kulüp sayfasında yayımlandı.",
-    explanation: "Sade bir dille yazılmış sıradan bir değişiklik duyurusu ve kontrol edilebilir bir kaynağa yönlendiriyor." },
-  { user: "burs.firsati.hizli", category: "dolandiricilik", sign: "bilgi", isFake: true,
-    text: "Tüm öğrencilere 5.000 TL burs! Başvurmak için kimlik numaranı ve banka şifreni bu forma yaz.",
-    explanation: "Hiçbir gerçek kurum burs başvurusu için banka şifresi istemez. Şifre veya kimlik bilgisi isteyen her mesaj bir dolandırıcılık işaretidir." },
-  { user: "yurt_yonetimi", category: "duyuru", sign: null, isFake: false,
-    text: "Bu akşam 23.00-01.00 arasında bakım çalışması nedeniyle su kesintisi olacak. Duyuru giriş panosunda da asılıdır.",
-    explanation: "Zaman ve neden net, dil sakin, duyuru birden fazla yerden doğrulanabiliyor." },
-  { user: "hava.durumu.bilgi", category: "gundem", sign: null, isFake: false,
-    text: "Yarın şehrimizde yer yer sağanak yağış bekleniyor. Ayrıntılar meteoroloji biriminin resmi sayfasında.",
-    explanation: "Abartı yok, panik yaratmıyor ve ayrıntıyı resmi bir kaynaktan kontrol etmeni öneriyor." },
-  { user: "doga.sifa.dukkani", category: "saglik", sign: "kaynak", isFake: true,
-    text: "Bu bitki çayını içen herkes tansiyon ilacını bırakabiliyor! Araştırmayı yapan kişi kim mi? Bunu söyleyemem.",
-    explanation: "İddia büyük ama kaynağı gizli. İlaç bırakmayı öneren bir paylaşım, doktora sorulmadan kesinlikle ciddiye alınmamalı." },
-  { user: "ilk.yardim.dernegi", category: "saglik", sign: null, isFake: false,
-    text: "Yaz aylarında bol su içmek ve öğle sıcağında güneşe çıkmamak sıcak çarpmasına karşı önerilir. Kaynak: Sağlık Bakanlığı sayfası.",
-    explanation: "Genel, abartısız ve kaynağı açıkça belirtilmiş bir sağlık önerisi." },
-  { user: "cekilis.hediye.hatti", category: "dolandiricilik", sign: "acele", isFake: true,
-    text: "Telefon kazandınız! Ödülü almak için ŞİMDİ bu numarayı arayın, sadece bugün geçerli!",
-    explanation: "'Kazandınız' deyip acele ettirmek, kişiyi düşünmeden harekete geçirmeye çalışan klasik bir dolandırıcılık yöntemidir." },
-  { user: "haber.ajansi.kopya", category: "gundem", sign: "abartili", isFake: true,
-    text: "İNANILMAZ! Bilim insanları açıkladı: yarın dünya 3 gün karanlıkta kalacak, kimse bunu duymanızı istemiyor!",
-    explanation: "'Kimse duymanızı istemiyor' kalıbı komplo duygusu yaratır. Böyle bir olay dünyadaki tüm bilim kurumlarınca duyurulurdu." },
-  { user: "sinav.merkezi.duyuru", category: "duyuru", sign: null, isFake: false,
-    text: "Sınav giriş belgeleri yayımlandı. Belgene yalnızca başvuru yaptığın resmi sistemden ulaşabilirsin.",
-    explanation: "Resmi sisteme yönlendiriyor, kişisel bilgi istemiyor ve acele ettirmiyor." },
-  { user: "ucuz.telefon.firsat", category: "dolandiricilik", sign: "gorsel", isFake: true,
-    text: "Son 3 adet! Fotoğraftaki telefon sadece 999 TL. Ödemeyi şimdi IBAN'a yap, kargo yarın gelsin.",
-    explanation: "Ürün fotoğrafı internetten alınmış olabilir, fiyat gerçek dışı ve ödeme tanımadığın bir IBAN'a isteniyor." }
+  { user: "ptt.kargo.teslimat", category: "dolandiricilik", sign: "acele", isFake: true,
+    text: "PTT Kargo: Adres bilginiz eksik olduğu için gönderiniz şubede bekletiliyor. Teslimat için 12,50 TL güncelleme ücretini ptt-teslimat-bilgi.xyz üzerinden ödeyin.",
+    explanation: "Resmi olmayan (.xyz) alan adı ve küçük bir ücret bahanesiyle kart bilgisi istemek klasik oltalama yöntemidir." },
+  { user: "ibbtrafik_resmi", category: "duyuru", sign: null, isFake: false,
+    text: "Bakım çalışması nedeniyle 15 Temmuz Şehitler Köprüsü Anadolu-Avrupa yönünde 23.00–05.00 saatleri arasında iki şerit trafiğe kapalı olacaktır.",
+    explanation: "Saat ve güzergah net, dil abartısız ve paylaşım resmi bir kurum hesabından yapılmış." },
+  { user: "edevlet.destek.2026", category: "dolandiricilik", sign: "bilgi", isFake: true,
+    text: "2026 yılı Sosyal Yardım ve Öğrenci Destek Ödemeniz onaylandı. IBAN ve şifre doğrulaması için 1 saat içinde linke giriş yapın.",
+    explanation: "Resmi kurumlar sosyal medya/SMS linkiyle şifre istemez; başvurular sadece turkiye.gov.tr adresinden yapılır." },
+  { user: "osym_resmi", category: "duyuru", sign: null, isFake: false,
+    text: "2026-YKS yerleştirme sonuçları sonuc.osym.gov.tr adresi üzerinden adayların erişimine açılmıştır.",
+    explanation: "Doğru resmi uzantı (.gov.tr) kullanılmış, kişisel bilgi istenmiyor ve sade bir duyuru dili var." },
+  { user: "dogal.yasam.notlari", category: "saglik", sign: "abartili", isFake: true,
+    text: "Gece yatmadan önce 1 kaşık limonlu zeytinyağı içmek damar tıkanıklığını tamamen açıyor! İlaç şirketleri bu bilgiyi gizli tutuyor, kaydetmeyi unutmayın.",
+    explanation: "Bilimsel kaynak yok ve komplo dili kullanılmış. Hiçbir karışım damar tıkanıklığını tek başına tedavi etmez." },
+  { user: "afadbaskanlik", category: "gundem", sign: null, isFake: false,
+    text: "Bugün saat 14.22'de Marmara Denizi açıklarında 3.8 büyüklüğünde bir deprem meydana gelmiştir. An itibarıyla olumsuz bir ihbar bulunmamaktadır.",
+    explanation: "Tarih, saat, konum ve büyüklük açıkça belirtilmiş; panik yaratmayan resmi bir bilgilendirme." },
+  { user: "anlik.gundem.x", category: "gundem", sign: "kaynak", isFake: true,
+    text: "Resmi Gazete'de yayımlandı: Pazartesi gününden itibaren tüm sosyal medya hesaplarına girişte T.C. kimlik numarası zorunlu olacak!",
+    explanation: "Resmi Gazete tarih veya karar sayısı paylaşılmamış. Büyük yasal değişiklikler güvenilir kaynaklarda yer alır." },
+  { user: "market.kampanya.tr", category: "dolandiricilik", sign: "acele", isFake: true,
+    text: "Büyük Zincir Market 50. yılına özel 2.500 TL hediye çeki dağıtıyor! Anketi doldurup WhatsApp'tan 5 kişiye gönderen herkes anında kazanıyor.",
+    explanation: "'5 kişiye gönder' şartı tipik bir WhatsApp zincir dolandırıcılığıdır. Kampanyaları markanın kendi sitesinden kontrol edin." },
+  { user: "iski_resmi", category: "duyuru", sign: null, isFake: false,
+    text: "Arıza giderme çalışması sebebiyle Beşiktaş'ın bazı mahallelerinde saat 18.00'e kadar su verilemeyecektir. Etkilenen sokak listesi iski.istanbul adresindedir.",
+    explanation: "Arıza nedeni ve süresi net olarak verilmiş, detaylı liste için kurumun kendi resmi sayfasına yönlendiriliyor." },
+  { user: "istanbul.sokak.haber", category: "gundem", sign: "gorsel", isFake: true,
+    text: "Az önce Kadıköy'de metro istasyonunu tamamen su bastı! Yetkililer yayın yasağı getirdi, işte içeriden ilk görüntüler!",
+    explanation: "Eski veya başka bir şehre ait sel görüntüleri sık sık yeniymiş gibi paylaşılır; tersine görsel aramayla kontrol edin." },
+  { user: "saglikbakanligi", category: "saglik", sign: null, isFake: false,
+    text: "Mevsimsel grip aşısı, 65 yaş üstü ve kronik hastalığı bulunan vatandaşlarımız için aile sağlığı merkezlerinde ücretsiz uygulanmaya başlanmıştır.",
+    explanation: "Bilgi sakin bir dille aktarılmış ve resmi sağlık kurumunun doğrulanabilir duyurusudur." },
+  { user: "bilim.ve.uzay", category: "gundem", sign: "abartili", isFake: true,
+    text: "NASA doğruladı: Bu gece saat 02.00'de güneş patlaması nedeniyle tüm Türkiye'de 48 saat elektrik ve internet kesintisi yaşanacak!",
+    explanation: "Abartılı ve korku uyandıran iddia. Böyle bir olay hem NASA hem ulusal kurumlar tarafından resmi olarak açıklanırdı." },
+  { user: "mgm_resmi", category: "gundem", sign: null, isFake: false,
+    text: "Yarın Marmara ve Ege bölgelerinde yer yer kuvvetli sağanak yağış beklenmektedir. Güncel uyarıları mgm.gov.tr üzerinden takip edebilirsiniz.",
+    explanation: "Kaynağı belli (.gov.tr), abartısız ve vatandaşların kolayca teyit edebileceği bir hava durumu uyarısı." },
+  { user: "kripto.analiz.canli", category: "dolandiricilik", sign: "bilgi", isFake: true,
+    text: "Canlı yayına özel! Aşağıdaki cüzdan adresine 1.000 TL değerinde coin gönderen herkese 2 katı anında geri iade ediliyor, son 15 dakika!",
+    explanation: "Hiçbir güvenilir platform 'gönder, iki katını al' vaadi vermez. Süre baskısı kesin dolandırıcılık işaretidir." },
+  { user: "universite_kutuphane", category: "duyuru", sign: null, isFake: false,
+    text: "Final haftası boyunca merkez kütüphane 08.00–23.00 saatleri arasında açık olacaktır. Duyuru üniversite web sayfasında da yayımlanmıştır.",
+    explanation: "Sade, somut ve birden fazla resmi kanaldan doğrulanabilen sıradan bir öğrenci duyurusu." },
+  { user: "ucuz.bilet.firsat", category: "dolandiricilik", sign: "gorsel", isFake: true,
+    text: "Son 4 bilet! Görseldeki Avrupa gidiş-dönüş uçak bileti sadece 750 TL. Ödemeyi şimdi IBAN'a gönderin, biletiniz WhatsApp'tan gelsin.",
+    explanation: "Gerçek dışı fiyat ve kişisel IBAN'a ödeme talebi yüksek dolandırıcılık riski taşır." },
+  { user: "belediye_kultur", category: "duyuru", sign: null, isFake: false,
+    text: "Hafta sonu kültür merkezinde ücretsiz tiyatro gösterimi düzenlenecektir. Kayıt ve salon bilgisine belediyenin etkinlik takviminden ulaşabilirsiniz.",
+    explanation: "Resmi etkinlik takvimine yönlendiren, kişisel şifre veya ödeme talep etmeyen güvenilir bir duyuru." },
+  { user: "tahlil.yorum.hatti", category: "saglik", sign: "kaynak", isFake: true,
+    text: "Bu bitki çayını günde 3 bardak içen herkes tansiyon ve şeker ilacını bırakabiliyor! Doktor adı mı? Şimdilik paylaşamıyorum.",
+    explanation: "Kaynağı gizlenen ve ilaç bırakmayı öneren sağlık paylaşımları ciddi risk taşır; doktora danışılmalıdır." }
 ];
 
 const tuzakIsimleri = {
@@ -81,7 +146,7 @@ const tuzakIsimleri = {
   guvenilir: "Doğru Haberi Sahte Sanma"
 };
 
-//  EKRAN DEĞİŞTİRME FONKSİYONU (Parametre alır ve return döner)
+// EKRAN DEĞİŞTİRME FONKSİYONU (Parametre alır ve return döner)
 const ekranAc = (acilecekBolum) => {
   if (!acilecekBolum) {
     return false;
@@ -101,7 +166,7 @@ const ekranAc = (acilecekBolum) => {
 // GİRİŞ KONTROLÜ YAPAN FONKSİYON
 const korumaliEkranAc = (hedefBolum) => {
   if (aktifKullanici === null) {
-    alert("Bu bölüme girmek için önce giriş yapmalısınız!");
+    Swal.fire({ icon: "warning", title: "Giriş gerekli", text: "Bu bölüme girmek için önce giriş yapmalısınız!" });
     ekranAc(girisBolumu);
     return false;
   }
@@ -137,53 +202,141 @@ document.getElementById("oyuna-basla-butonu").addEventListener("click", () => {
   }
 });
 
-// Tüm "Ana Menüye Dön" butonlarına döngü ile tıklama özelliği ekler
-const donusButonlari = document.querySelectorAll(".ana-menuye-don");
-for (let i = 0; i < donusButonlari.length; i++) {
-  donusButonlari[i].addEventListener("click", () => ekranAc(anaPanel));
-}
+// Tek dinleyici ile tüm "Ana Menüye Dön" butonlarını yönetir (event delegation)
+document.getElementById("ana-icerik").addEventListener("click", (olay) => {
+  if (olay.target.classList.contains("ana-menuye-don")) {
+    ekranAc(anaPanel);
+  }
+});
 
-//GİRİŞ VE ÇIKIŞ İŞLEMLERİ 
+// Klavye olayı: giriş ekranı açıkken Esc tuşuna basınca ana menüye döner
+document.addEventListener("keydown", (olay) => {
+  if (olay.key === "Escape" && !girisBolumu.hidden) {
+    ekranAc(anaPanel);
+  }
+});
+
+// GİRİŞ VE ÇIKIŞ İŞLEMLERİ (localStorage ile kalıcı oturum)
 document.getElementById("giris-formu").addEventListener("submit", (olay) => {
   olay.preventDefault();
 
   const isim = document.getElementById("kullanici-adi").value.trim();
-  const email = document.getElementById("kullanici-email").value.trim();
+  const email = document.getElementById("kullanici-email").value.trim().toLowerCase();
+  const sifre = document.getElementById("kullanici-sifre").value; // şifrenin boşlukları silinmez
   const yas = Number(document.getElementById("kullanici-yas").value);
 
   try {
-    if (isim.length < 3) {
-      throw new Error("Kullanıcı adı en az 3 karakter olmalıdır!");
+    if (!kullaniciDeseni.test(isim)) {
+      throw new Error("Kullanıcı adı 3-15 karakter olmalı ve sadece harf, rakam, alt çizgi içermelidir!");
     }
-    if (!email.includes("@") || !email.includes(".")) {
-      throw new Error("Lütfen geçerli bir e-posta adresi giriniz!");
+    if (!epostaDeseni.test(email)) {
+      throw new Error("E-posta formatı hatalı! Örnek: abc@gmail.com");
+    }
+    if (!sifreKontrol(sifre)) {
+      throw new Error("Şifre en az 8 karakter olmalı, büyük harf, küçük harf ve rakam içermelidir!");
     }
     if (Number.isNaN(yas) || yas < 15 || yas > 99) {
       throw new Error("Yaşınız 15 ile 99 arasında olmalıdır!");
     }
 
+    // Kullanıcı bilgisini şifre saklamadan localStorage'a kaydet
     aktifKullanici = { ad: isim, eposta: email, yas: yas };
-    document.getElementById("kullanici-durumu").textContent = "Hoş Geldin, " + isim + " ";
-    document.getElementById("giris-ac-butonu").hidden = true;
-    document.getElementById("cikis-butonu").hidden = false;
+    veriKaydet(DEPO.kullanici, aktifKullanici);
+    kullaniciArayuzunuGuncelle();
     document.getElementById("hata-mesaji").textContent = "";
 
+    Swal.fire({ icon: "success", title: "Giriş başarılı", text: "Hoş geldin " + isim + "!", timer: 2000, showConfirmButton: false });
     ekranAc(anaPanel);
   } catch (hata) {
-    document.getElementById("hata-mesaji").textContent = "Hata: " + hata.message;
+    Swal.fire({ icon: "error", title: "Hatalı giriş", text: hata.message });
   }
 });
 
 document.getElementById("cikis-butonu").addEventListener("click", () => {
-  aktifKullanici = null;
-  document.getElementById("kullanici-durumu").textContent = "Misafir Kullanıcı ";
-  document.getElementById("giris-ac-butonu").hidden = false;
-  document.getElementById("cikis-butonu").hidden = true;
-  document.getElementById("giris-formu").reset();
-  ekranAc(anaPanel);
+  Swal.fire({
+    title: "Çıkış yapmak istiyor musun?",
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "Evet, çık",
+    cancelButtonText: "Vazgeç"
+  }).then((sonuc) => {
+    if (sonuc.isConfirmed) {
+      aktifKullanici = null;
+      localStorage.removeItem(DEPO.kullanici); // Oturum kaydını localStorage'dan sil
+      kullaniciArayuzunuGuncelle();
+      document.getElementById("giris-formu").reset();
+      Swal.fire({ icon: "success", title: "Çıkış yapıldı", timer: 1500, showConfirmButton: false });
+      ekranAc(anaPanel);
+    }
+  });
 });
 
-//KARAR OYUNU FONKSİYONLARI
+// OYUN GEÇMİŞİNİ EKRANA BASMA (localStorage -> DOM listeleme, silme, temizleme)
+const oyunGecmisiniCiz = () => {
+  const liste = document.getElementById("oyun-gecmisi-listesi");
+  const bosYazi = document.getElementById("oyun-gecmisi-bos");
+  const temizleButonu = document.getElementById("gecmis-temizle-butonu");
+
+  liste.innerHTML = "";
+
+  if (!Array.isArray(oyunGecmisi) || oyunGecmisi.length === 0) {
+    bosYazi.hidden = false;
+    temizleButonu.hidden = true;
+    return;
+  }
+
+  bosYazi.hidden = true;
+  temizleButonu.hidden = false;
+
+  for (let i = 0; i < oyunGecmisi.length; i++) {
+    const kayit = oyunGecmisi[i];
+
+    const li = document.createElement("li");
+    li.className = "kayit-karti";
+
+    const solAlan = document.createElement("div");
+
+    const ustMetin = document.createElement("p");
+    ustMetin.className = "kayit-metin";
+    ustMetin.textContent = kayit.kullanici + " — " + kayit.puan + " / " + kayit.toplamPuan + " Puan (" + kayit.unvan + ")";
+
+    const altMetin = document.createElement("p");
+    altMetin.className = "kayit-alt";
+    altMetin.textContent = "Tuzak: " + kayit.enCokTuzak + " | Tarih: " + kayit.tarih;
+
+    solAlan.append(ustMetin, altMetin);
+
+    const silButonu = document.createElement("button");
+    silButonu.type = "button";
+    silButonu.className = "kucuk-buton sil-buton gecmis-sil-btn";
+    silButonu.dataset.id = String(kayit.id);
+    silButonu.textContent = "Sil";
+
+    li.append(solAlan, silButonu);
+    liste.appendChild(li);
+  }
+};
+
+// Tek bir oyun kaydını siler (hem localStorage hem DOM güncellenir)
+document.getElementById("oyun-gecmisi-listesi").addEventListener("click", (olay) => {
+  if (olay.target.classList.contains("gecmis-sil-btn")) {
+    const silinecekId = Number(olay.target.dataset.id);
+    oyunGecmisi = oyunGecmisi.filter((kayit) => kayit.id !== silinecekId);
+    veriKaydet(DEPO.gecmis, oyunGecmisi);
+    oyunGecmisiniCiz();
+    mesajGoster("Oyun kaydı silindi.");
+  }
+});
+
+// Tüm oyun geçmişini temizler
+document.getElementById("gecmis-temizle-butonu").addEventListener("click", () => {
+  oyunGecmisi = [];
+  veriKaydet(DEPO.gecmis, oyunGecmisi);
+  oyunGecmisiniCiz();
+  mesajGoster("Tüm oyun geçmişi temizlendi.");
+});
+
+// KARAR OYUNU FONKSİYONLARI
 const oyunuBaslat = () => {
   soruSirasi = 0; // İlk soruya dön
   puan = 0; // Puanı sıfırla
@@ -198,6 +351,7 @@ const soruyuGoster = () => {
   document.getElementById("kart-hesap").textContent = "@" + suAnkiGonderi.user;
   document.getElementById("kart-metin").textContent = suAnkiGonderi.text;
 
+  document.getElementById("sosyal-kart").classList.remove("dogru-kart", "yanlis-kart");
   document.getElementById("geri-bildirim-kutusu").hidden = true;
   document.getElementById("cevap-dogru-butonu").disabled = false;
   document.getElementById("cevap-sahte-butonu").disabled = false;
@@ -210,11 +364,13 @@ const cevabiKontrolEt = (kullaniciSahteDediMi) => {
   document.getElementById("cevap-sahte-butonu").disabled = true;
 
   if (kullaniciSahteDediMi === suAnkiGonderi.isFake) {
-    puan += 10; 
+    puan += 10;
+    document.getElementById("sosyal-kart").classList.add("dogru-kart");
     document.getElementById("geri-bildirim-baslik").textContent = "TEBRİKLER! Doğru Tespit (+10 Puan)";
   } else {
     const tuzakKodu = suAnkiGonderi.sign || "guvenilir";
     dusulenTuzaklar.push(tuzakIsimleri[tuzakKodu]);
+    document.getElementById("sosyal-kart").classList.add("yanlis-kart");
     document.getElementById("geri-bildirim-baslik").textContent = "YANLIŞ! Tuzağa Düştün (0 Puan)";
   }
 
@@ -260,10 +416,26 @@ const enCokDusulenTuzagiBul = (tuzakListesi) => {
 const oyunuBitir = () => {
   const kazanilanUnvan = unvanHesapla(puan);
   const enCokTuzak = enCokDusulenTuzagiBul(dusulenTuzaklar);
+  const maksimumPuan = POSTS.length * 10;
 
-  document.getElementById("sonuc-puan").textContent = puan + " / " + (POSTS.length * 10);
+  document.getElementById("sonuc-puan").textContent = puan + " / " + maksimumPuan;
   document.getElementById("sonuc-unvan").textContent = kazanilanUnvan;
   document.getElementById("sonuc-tuzak").textContent = enCokTuzak;
+
+  // Yeni oyun sonucunu localStorage dizisinin başına ekle ve DOM'u güncelle
+  oyunGecmisi.unshift({
+    id: Date.now(),
+    kullanici: aktifKullanici ? aktifKullanici.ad : "Misafir",
+    puan: puan,
+    toplamPuan: maksimumPuan,
+    unvan: kazanilanUnvan,
+    enCokTuzak: enCokTuzak,
+    tarih: new Date().toLocaleDateString("tr-TR")
+  });
+  veriKaydet(DEPO.gecmis, oyunGecmisi);
+  oyunGecmisiniCiz();
+
+  Swal.fire({ title: kazanilanUnvan, text: "Toplam puanın: " + puan, icon: "info" });
   ekranAc(sonucBolumu);
 };
 
@@ -313,12 +485,44 @@ document.getElementById("risk-temizle-butonu").addEventListener("click", () => {
   document.getElementById("risk-sonuc-kutusu").hidden = true;
 });
 
-// Mit/Gerçek kartlarını açıp kapatma döngüsü
-const mitButonlari = document.querySelectorAll(".mit-buton");
-for (let i = 0; i < mitButonlari.length; i++) {
-  mitButonlari[i].addEventListener("click", (olay) => {
-    const hedefId = olay.target.getAttribute("data-hedef");
-    const cevapYazisi = document.getElementById(hedefId);
-    cevapYazisi.hidden = !cevapYazisi.hidden;
-  });
+// Mit/Gerçek kartlarının verisi
+const MITLER = [
+  { soru: "Aile grubunda çok paylaşılan her mesaj doğrudur.", etiket: "MİT", cevap: "Tanıdık kişiler de yanlış bilgiyi iyi niyetle iletebilir." },
+  { soru: "Resmi kurum logosu taşıyan her görsel güvenilirdir.", etiket: "MİT", cevap: "Dolandırıcılar sahte burs ilanlarına kurum logosu kopyalar." },
+  { soru: "Linke tıklamadan önce site uzantısını (.xyz vb.) kontrol etmek koruma sağlar.", etiket: "GERÇEK", cevap: "Oltalama siteleri sahte uzantılar kullanır." }
+];
+
+// Kartları createElement ile oluşturup listeye ekler
+const mitListesi = document.getElementById("mit-listesi");
+for (let i = 0; i < MITLER.length; i++) {
+  const li = document.createElement("li");
+  li.className = "modul-karti";
+
+  const soru = document.createElement("p");
+  soru.textContent = '"' + MITLER[i].soru + '"';
+
+  const cevap = document.createElement("p");
+  cevap.textContent = MITLER[i].etiket + ": " + MITLER[i].cevap;
+  cevap.hidden = true;
+
+  const dugme = document.createElement("button");
+  dugme.type = "button";
+  dugme.className = "mit-buton";
+  dugme.textContent = "Kartı Çevir";
+
+  li.append(soru, cevap, dugme);
+  mitListesi.appendChild(li);
 }
+
+// Tek dinleyici ile tüm "Kartı Çevir" butonlarını yönetir (event delegation)
+mitListesi.addEventListener("click", (olay) => {
+  if (olay.target.classList.contains("mit-buton")) {
+    const cevap = olay.target.previousElementSibling; // butonun hemen üstündeki cevap yazısı
+    cevap.hidden = !cevap.hidden;
+    olay.target.closest("li").classList.toggle("acik");
+  }
+});
+
+// SAYFA İLK YÜKLENDİĞİNDE LOCALSTORAGE VERİLERİNİ ARAYÜZE AKTAR
+kullaniciArayuzunuGuncelle();
+oyunGecmisiniCiz();
