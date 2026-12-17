@@ -76,6 +76,7 @@ form label {
 /* Metin, e-posta ve sayı giriş kutularının genişlik, kenarlık ve iç boşluk ayarları */
 input[type="text"],
 input[type="email"],
+input[type="password"],
 input[type="number"] {
   width: 95%;
   padding: 8px;
@@ -213,4 +214,101 @@ button:hover {
   margin-top: 25px;
   font-size: 13px;
   color: #1e3a8a;
+}
+
+/* Başarı mesajının yeşil yazı stili */
+.basari-yazisi {
+  color: #16a34a;
+  font-weight: bold;
+}
+
+/* Doğru cevap verilince haber kartının yeşile dönmesi */
+.dogru-kart {
+  background-color: #dcfce7;
+  border-color: #16a34a;
+}
+
+/* Yanlış cevap verilince haber kartının kırmızıya dönmesi */
+.yanlis-kart {
+  background-color: #fee2e2;
+  border-color: #dc2626;
+}
+
+/* Cevabı açılmış Mit/Gerçek kartının vurgusu */
+.acik {
+  background-color: #dcfce7;
+}
+
+/* Oyun geçmişi listesi stilleri */
+.gecmis-bolumu {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1.5px solid #93c5fd;
+}
+
+.bolum-ust-satir {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bolum-ust-satir h3 {
+  color: #1e40af;
+  margin: 0 0 10px 0;
+}
+
+.kayit-listesi {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.kayit-karti {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background-color: #f0f9ff;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.kayit-metin {
+  font-size: 14px;
+  margin: 0;
+}
+
+.kayit-alt {
+  font-size: 12px;
+  color: #334155;
+  margin: 4px 0 0 0;
+}
+
+.kucuk-buton {
+  padding: 6px 10px;
+  font-size: 12px;
+  margin-top: 0;
+}
+
+.sil-buton {
+  background-color: #fee2e2;
+  border-color: #dc2626;
+  color: #7f1d1d;
+}
+
+.sil-buton:hover {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.bos-durum-yazisi {
+  font-size: 13px;
+  color: #475569;
+  font-style: italic;
+  margin: 6px 0 0 0;
 }
